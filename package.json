@@ -34,9 +34,9 @@
   "license": "MIT",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "eslint": "^10.16.0",
     "eslint-plugin-html": "^8.2.1",
-    "globals": "^17.14.0"
+    "globals": "^17.15.0"
   }
 }
