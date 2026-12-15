@@ -35,7 +35,7 @@ test('la droite de la barre porte la couleur, les filtres puis l ajout', async (
 
     const droite = await page.locator('.header-right > *').evaluateAll((els) => els.map((e) => e.id));
 
-    expect(droite).toEqual(['libelleCouleurs', 'zoneCouleur', 'libelleFiltres', 'filtreProjet', 'filtreDomaine', 'filtreResponsable', 'filtreTag', 'zoneAjout']);
+    expect(droite).toEqual(['libelleCouleurs', 'zoneCouleur', 'libelleFiltres', 'filtreProjet', 'filtreDomaine', 'filtreResponsable', 'filtreContributeur', 'filtreTag', 'zoneAjout']);
 });
 
 test('les libelles Couleurs et Filtres sont ecrits comme la periode, sans deux-points', async ({ page }) => {
@@ -58,7 +58,7 @@ test('le dropdown unique de filtres a laisse la place a des menus independants',
 
     await expect(page.locator('#filterGantt')).toHaveCount(0);
     await expect(page.locator('#filterAllMenu')).toHaveCount(0);
-    await expect(page.locator('.header-right .filter-btn')).toHaveText(['Projet', 'Domaine', 'Responsable', 'Tag']);
+    await expect(page.locator('.header-right .filter-btn')).toHaveText(['Projet', 'Domaine', 'Responsable', 'Contributeur', 'Tag']);
 });
 
 test('ouvrir un menu de filtre referme le precedent', async ({ page }) => {
@@ -76,7 +76,7 @@ test('ouvrir un menu de filtre referme le precedent', async ({ page }) => {
 test('la priorite n est plus un filtre du gantt', async ({ page }) => {
     await D.ouvrirGantt(page);
 
-    expect(await page.evaluate(() => Object.keys(filters).sort())).toEqual(['domaine', 'project', 'responsable', 'tag']);
+    expect(await page.evaluate(() => Object.keys(filters).sort())).toEqual(['contributeur', 'domaine', 'project', 'responsable', 'tag']);
     await expect(page.locator('.filter-option[data-filtre="priority"]')).toHaveCount(0);
 });
 
