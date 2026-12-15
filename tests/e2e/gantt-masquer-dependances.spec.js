@@ -27,11 +27,13 @@ test('le bouton masque les liens, un second clic les rend', async ({ page }) => 
     await D.toutDeplier(page);
 
     await bouton(page).click();
+    await D.attendreRendu(page);
 
     expect(await traits(page)).toBe(0);
     await expect(bouton(page)).toHaveAttribute('aria-pressed', 'false');
 
     await bouton(page).click();
+    await D.attendreRendu(page);
 
     expect(await traits(page)).toBe(2);
     await expect(bouton(page)).toHaveAttribute('aria-pressed', 'true');
@@ -41,6 +43,7 @@ test('un lien masqué le reste après un nouveau rendu', async ({ page }) => {
     await D.ouvrirGantt(page, documentAvecLiens());
     await D.toutDeplier(page);
     await bouton(page).click();
+    await D.attendreRendu(page);
 
     await page.evaluate(() => render());
 
@@ -65,6 +68,7 @@ test('masquer les liens ne touche pas aux dépendances saisies', async ({ page }
     await D.ouvrirGantt(page, documentAvecLiens());
     await D.toutDeplier(page);
     await bouton(page).click();
+    await D.attendreRendu(page);
 
     await D.ouvrirVolet(page, 'Recette');
 
