@@ -228,6 +228,7 @@ const toGristChoiceList  = (arr) => arr?.length ? ['L', ...arr] : null;
 - Texte hors bande pour barres étroites
 - Tooltip configurable au survol (`TOOLTIP_FIELDS`)
 - Filtre assigné + projet + priorité + domaine. Le **domaine** d'une personne est son équipe (`Team.Domaine`, colonne facultative que le widget ne crée pas ; `Team.role` est un libellé d'affichage, vide sur le document du métier) : une ligne est retenue dès qu'une personne du domaine la touche, par elle-même ou par son chantier. Le projet ne fait pas entrer ses lignes : une personne posée dessus suffisait à ramener des chantiers et des tâches sans lien direct. Le groupe disparaît du menu si aucun membre ne porte de domaine
+- Filtre Contributeur : une ligne est retenue dès qu'une personne choisie la touche, par elle-même ou par son chantier (`personnesDeLigne`, la règle du filtre Domaine). Le Responsable reste le filtre strict. Les menus Responsable et Contributeur rangent les personnes sous leur domaine, celles sans domaine en fin de liste (`optionsDePersonnes`)
 - Sous-tâches dans panel — **FUT-01**
 - Bouton discret « replier toutes les tâches » dans l'en-tête de la colonne (fermeture seule, visible seulement quand une branche est dépliée)
 - Duplication depuis le volet : reprend les champs et le rattachement, la copie s'ouvre pour être renommée. Les sous-tâches ne suivent pas, dupliquer une branche entière n'a pas été demandé. Absent sur un chantier

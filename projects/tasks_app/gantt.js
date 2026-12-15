@@ -51,20 +51,23 @@ try { groupesReplies = new Set(JSON.parse(localStorage.getItem('taskflow_gantt_g
 let expandedTasks = new Set();
 try { expandedTasks = new Set(JSON.parse(localStorage.getItem('taskflow_gantt_expanded') || '[]').map(Number).filter(n => !isNaN(n))); } catch (e) {}
 let sortableInstance = null;
-let filters = { project: [], domaine: [], responsable: [], tag: [] };  // GEN-02: Arrays pour compatibilité inter-widgets
+let filters = { project: [], domaine: [], responsable: [], contributeur: [], tag: [] };  // GEN-02: Arrays pour compatibilité inter-widgets
 // Un dropdown par facette dans la barre : le descripteur tient l'ordre et les cibles DOM, pour que
 // menus, compteurs et pastilles se construisent au même endroit.
 const FACETTES = [
     { cle: 'project', dropdown: 'filtreProjet', menu: 'menuProjet' },
     { cle: 'domaine', dropdown: 'filtreDomaine', menu: 'menuDomaine' },
     { cle: 'responsable', dropdown: 'filtreResponsable', menu: 'menuResponsable' },
+    { cle: 'contributeur', dropdown: 'filtreContributeur', menu: 'menuContributeur' },
     { cle: 'tag', dropdown: 'filtreTag', menu: 'menuTag' }
 ];
+const filtresVides = () => ({ project: [], domaine: [], responsable: [], contributeur: [], tag: [] });
+const filtresPoses = () => ({ project: filters.project, domaine: filters.domaine, responsable: filters.responsable, contributeur: filters.contributeur, tag: filters.tag });
 // Filtres cross-page : persistés en localStorage, cloisonnés par document (setOption reste par-section).
 let filterDocId = 'local';
 function filterStorageKey() { return 'taskflow_gantt_filters:' + filterDocId; }
 function persistFilters() {
-    try { localStorage.setItem(filterStorageKey(), JSON.stringify({ project: filters.project, domaine: filters.domaine, responsable: filters.responsable, tag: filters.tag })); } catch (e) {}
+    try { localStorage.setItem(filterStorageKey(), JSON.stringify(filtresPoses())); } catch (e) {}
 }
 function hydrateFilters() {
     try {
@@ -73,6 +76,7 @@ function hydrateFilters() {
         filters.project = Array.isArray(s.project) ? s.project : [];
         filters.domaine = Array.isArray(s.domaine) ? s.domaine : [];
         filters.responsable = Array.isArray(s.responsable) ? s.responsable : [];
+        filters.contributeur = Array.isArray(s.contributeur) ? s.contributeur : [];
         filters.tag = Array.isArray(s.tag) ? s.tag : [];
     } catch (e) {}
 }
@@ -82,6 +86,7 @@ function effectiveFilters() {
         project: filters.project.filter(id => projects.some(p => p.id === id)),
         domaine: filters.domaine.filter(d => domainesConnus().includes(d)),
         responsable: filters.responsable.filter(id => team.some(m => m.id === id)),
+        contributeur: filters.contributeur.filter(id => team.some(m => m.id === id)),
         tag: filters.tag.filter(t => tagsConnus().includes(t))
     };
 }
@@ -998,7 +1003,7 @@ function toggleFilter(key, val) {
 }
 function broadcastFilters() {
     if (gristReady && typeof grist !== 'undefined' && grist.setOption) {
-        try { grist.setOption('filters', { project: filters.project, domaine: filters.domaine, responsable: filters.responsable, tag: filters.tag }); } 
+        try { grist.setOption('filters', filtresPoses()); } 
         catch (e) { console.log('setOption not available'); }
     }
 }
@@ -1012,7 +1017,7 @@ const optionDeFiltre = (cle, valeur, appel, coche, couleur, libelle) =>
 
 // Les personnes se cherchent par equipe : chaque domaine annonce le sien, et ceux qui n'en ont pas
 // ferment la liste plutot que de s'y melanger.
-function optionsDeResponsables() {
+function optionsDePersonnes(cle) {
     const membres = team.filter(m => m.actif !== false);
     if (!membres.length) return '<div class="filter-option muted">Aucun membre</div>';
     const groupes = domainesConnus().concat(membres.some(m => !m.Domaine) ? [SANS_DOMAINE] : []);
@@ -1022,8 +1027,8 @@ function optionsDeResponsables() {
             .sort((a, b) => parOrdreAlphabetique(a.nom, b.nom));
         if (!dedans.length) return '';
         return `<div class="fm-group-label${rang === 0 ? ' first' : ''}">${escapeHtml(domaine)}</div>`
-            + dedans.map(m => optionDeFiltre('responsable', m.id, `toggleFilter('responsable', ${m.id})`,
-                filters.responsable.includes(m.id), getTeamMemberColor(m.id), escapeHtml(m.nom))).join('');
+            + dedans.map(m => optionDeFiltre(cle, m.id, `toggleFilter('${cle}', ${m.id})`,
+                filters[cle].includes(m.id), getTeamMemberColor(m.id), escapeHtml(m.nom))).join('');
     }).join('');
 }
 
@@ -1038,7 +1043,8 @@ function updateFilterMenus() {
             : '<div class="filter-option muted">Aucun projet</div>',
         domaine: domaines.map((d, rang) => optionDeFiltre('domaine', escapeAttr(d), `basculerDomaine(${rang})`,
             filters.domaine.includes(d), couleurDeDomaine(d), escapeHtml(d))).join(''),
-        responsable: optionsDeResponsables(),
+        responsable: optionsDePersonnes('responsable'),
+        contributeur: optionsDePersonnes('contributeur'),
         tag: tags.map((t, rang) => optionDeFiltre('tag', escapeAttr(t), `basculerTag(${rang})`,
             filters.tag.includes(t), null, escapeHtml(t))).join('')
     };
@@ -1096,6 +1102,7 @@ function renderFilterChips() {
     eff.project.forEach(id => { const p = projects.find(x=>x.id===id); chips.push(chip('project', id, p?escapeHtml(p.nom):'Projet', null)); });
     eff.domaine.forEach(d => { const rang = domainesConnus().indexOf(d); chips.push(`<span class="fc-chip">${escapeHtml(d)}<span class="fc-x" title="Retirer" onclick="basculerDomaine(${rang})">${X}</span></span>`); });
     eff.responsable.forEach(id => { const m = team.find(x=>x.id===id); chips.push(chip('responsable', id, m?escapeHtml(m.nom):'Membre', m&&getTeamMemberColor(id))); });
+    eff.contributeur.forEach(id => { const m = team.find(x=>x.id===id); chips.push(chip('contributeur', id, m?escapeHtml(m.nom):'Membre', m&&getTeamMemberColor(id))); });
     eff.tag.forEach(t => { const rang = tagsConnus().indexOf(t); chips.push(`<span class="fc-chip">${escapeHtml(t)}<span class="fc-x" title="Retirer" onclick="basculerTag(${rang})">${X}</span></span>`); });
     if (!chips.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
     bar.style.display = 'flex';
@@ -1107,6 +1114,7 @@ function renderFilterChips() {
     if (f.domaine.length && !domainesDeLigne(t).some(d => f.domaine.includes(d))) return false;
     // Le pilote de la ligne, pas ses participants : être assigné à une tâche ne la fait pas entrer.
     if (f.responsable.length && !f.responsable.includes(t.Responsable)) return false;
+    if (f.contributeur.length && !personnesDeLigne(t).some(id => f.contributeur.includes(id))) return false;
     if (f.tag.length) { const tags = tagsDeLigne(t); if (!f.tag.some(x => tags.has(x))) return false; }
     return true;
 }
@@ -1149,14 +1157,17 @@ function personnesDeChantier(c) {
 // Une ligne appartient à tous les domaines qui la touchent : les siens, ceux de son chantier, ceux
 // de son projet. Un directeur de domaine veut voir ce qui occupe son équipe, pas seulement ce
 // qu'elle pilote.
-function domainesDeLigne(t) {
+function personnesDeLigne(t) {
     const ids = estChantier(t) ? personnesDeChantier(t) : personnesDe(t, 'Tasks');
     if (!estChantier(t) && t.chantier) {
         const c = tasks.find(x => estChantier(x) && x.idChantier === t.chantier);
         if (c) ids.push(...personnesDeChantier(c));
     }
+    return ids;
+}
+function domainesDeLigne(t) {
     const domaines = [];
-    for (const id of ids) {
+    for (const id of personnesDeLigne(t)) {
         const m = team.find(x => x.id === id);
         if (m && m.Domaine && !domaines.includes(m.Domaine)) domaines.push(m.Domaine);
     }
@@ -1201,7 +1212,7 @@ function renderGanttSkeleton() {
     ov.innerHTML = '<div class="tf-gskel">'+rows+'</div>';
     ov.style.display = "flex";
 }
-function clearAllGanttFilters() { filters = { project: [], domaine: [], responsable: [], tag: [] }; appliquerFiltres(); }
+function clearAllGanttFilters() { filters = filtresVides(); appliquerFiltres(); }
 function effacerFiltre(cle) { filters[cle] = []; appliquerFiltres(); }
 function appliquerFiltres() { synchroniserCochesFiltres(); updateFilterUI(); broadcastFilters(); persistFilters(); deplierVersLesResultats(); render(); }
 function updateGanttOverlay() {
@@ -3367,6 +3378,7 @@ async function initGrist() {
                 filters.project = Array.isArray(f.project) ? f.project : [];
                 filters.domaine = Array.isArray(f.domaine) ? f.domaine : [];
                 filters.responsable = Array.isArray(f.responsable) ? f.responsable : [];
+                filters.contributeur = Array.isArray(f.contributeur) ? f.contributeur : [];
                 filters.tag = Array.isArray(f.tag) ? f.tag : [];
                 persistFilters();
                 deplierVersLesResultats();
