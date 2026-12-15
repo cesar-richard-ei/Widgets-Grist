@@ -63,6 +63,25 @@ const FACETTES = [
 // Filtres cross-page : persistés en localStorage, cloisonnés par document (setOption reste par-section).
 let filterDocId = 'local';
 function filterStorageKey() { return 'taskflow_gantt_filters:' + filterDocId; }
+// Les liens de dépendance se tracent par défaut ; le choix de les masquer se garde par document.
+let afficherLiens = true;
+function cleDependances() { return 'taskflow_gantt_dependances:' + filterDocId; }
+function majBoutonDependances() {
+    const b = document.getElementById('btnDependances');
+    if (!b) return;
+    b.setAttribute('aria-pressed', String(afficherLiens));
+    b.classList.toggle('active', afficherLiens);
+}
+function hydraterDependances() {
+    try { afficherLiens = localStorage.getItem(cleDependances()) !== 'false'; } catch (e) {}
+    majBoutonDependances();
+}
+function basculerDependances() {
+    afficherLiens = !afficherLiens;
+    try { localStorage.setItem(cleDependances(), String(afficherLiens)); } catch (e) {}
+    majBoutonDependances();
+    render();
+}
 function persistFilters() {
     try { localStorage.setItem(filterStorageKey(), JSON.stringify({ project: filters.project, domaine: filters.domaine, responsable: filters.responsable, tag: filters.tag })); } catch (e) {}
 }
@@ -1708,6 +1727,7 @@ function sortirLesTitresQuiDebordent(grid) {
 function renderDependencies(ft, start, pxPerDay, barresTracees, lignes) {
     const existing = document.querySelector('.dependencies-layer');
     if (existing) existing.remove();
+    if (!afficherLiens) return;
 
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.classList.add('dependencies-layer');
@@ -3339,6 +3359,7 @@ async function initGrist() {
     }
     filterDocId = (await nomDuDocument) || filterDocId;
     hydrateFilters();
+    hydraterDependances();
     try {
         await loadAllData(prefetched);
     } catch (e) {
