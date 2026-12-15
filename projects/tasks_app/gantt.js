@@ -584,6 +584,20 @@ function ligneResponsable(data, options, recherche, sansResultat) {
     '</div></div>';
 }
 
+// Le domaine d'un projet est celui de son responsable. Sans responsable, ou si celui-ci n'en porte
+// pas, le projet ferme la liste sous « Sans domaine ».
+function domaineDeProjet(p) {
+    const m = p.responsable ? team.find(x => x.id === p.responsable) : null;
+    return m && m.Domaine ? m.Domaine : SANS_DOMAINE;
+}
+function projetsParDomaine(liste) {
+    const noms = domainesConnus().concat(SANS_DOMAINE);
+    return noms.map(domaine => ({
+        domaine: domaine,
+        projets: liste.filter(p => domaineDeProjet(p) === domaine).sort((a, b) => parOrdreAlphabetique(a.nom, b.nom))
+    })).filter(g => g.projets.length);
+}
+
 // Le premier projet d'un chantier donne sa couleur et son groupe, les suivants ne font que le rattacher.
 function ligneProjetsChantier(data, recherche, sansResultat) {
     const choisis = data.projets.map(id => {
@@ -592,12 +606,14 @@ function ligneProjetsChantier(data, recherche, sansResultat) {
             '<span class="an">' + escapeHtml(p ? p.nom : '?') + '</span>' +
             '<button class="asg-x" title="Retirer" onclick="retirerProjetChantier(' + id + ')">×</button></div>';
     }).join('');
-    const options = projects.filter(p => p.actif !== false || data.projets.includes(p.id)).map(p => {
+    const optionDeProjet = (p) => {
         const coche = data.projets.includes(p.id);
         return '<div class="multi-select-option ' + (coche ? 'selected' : '') + '" onclick="basculerProjetChantier(' + p.id + ')">' +
             '<input type="checkbox" ' + (coche ? 'checked' : '') + ' onclick="event.stopPropagation();basculerProjetChantier(' + p.id + ')">' +
             '<span class="member-color-dot" style="background:' + couleurSure(p.couleur || '#94a3b8') + '"></span>' + escapeHtml(p.nom) + '</div>';
-    }).join('');
+    };
+    const options = projetsParDomaine(projects.filter(p => p.actif !== false || data.projets.includes(p.id)))
+        .map((g, rang) => '<div class="fm-group-label' + (rang === 0 ? ' first' : '') + '">' + escapeHtml(g.domaine) + '</div>' + g.projets.map(optionDeProjet).join('')).join('');
     return '<div class="prop-row"><span class="prop-label">Projets</span><div class="prop-value">' +
         (choisis ? '<div class="asg-list">' + choisis + '</div>' : '') +
         '<div class="multi-select" id="projetsSelect"><button class="addbtn" onclick="toggleMultiSelect(\'projetsSelect\')"><span style="font-size:1rem;line-height:1">+</span> Ajouter un projet</button>' +
@@ -2675,6 +2691,15 @@ function filterMultiSelectOptions(input) {
         const match = !q || sansAccents(opt.textContent).indexOf(q) !== -1;
         opt.style.display = match ? '' : 'none';
         if (match) shown++;
+    });
+    // Un domaine ne reste affiché que s'il coiffe encore une option.
+    dd.querySelectorAll('.fm-group-label').forEach(label => {
+        let suivant = label.nextElementSibling, coiffe = false;
+        while (suivant && !suivant.classList.contains('fm-group-label')) {
+            if (suivant.classList.contains('multi-select-option') && suivant.style.display !== 'none') { coiffe = true; break; }
+            suivant = suivant.nextElementSibling;
+        }
+        label.style.display = coiffe ? '' : 'none';
     });
     const nr = dd.querySelector('.multi-select-noresult');
     if (nr) nr.style.display = (q && shown === 0) ? 'block' : 'none';
