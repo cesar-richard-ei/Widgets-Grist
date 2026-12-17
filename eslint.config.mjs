@@ -6,6 +6,7 @@ export default [
     {
         ignores: [
             'node_modules/**',
+            'projects/tasks_app/vendor/**',
             'site/**',
             'test-results/**',
             'playwright-report/**',
@@ -86,9 +87,9 @@ export default [
     },
 
     {
-        // Les modules d'arbre, d'impression et de visionneuse se greffent sur le coeur, inline juste au-dessus d'eux : TF n'existe
+        // Les modules d'arbre, d'impression, de visionneuse et d'export PDF se greffent sur le coeur, inline juste au-dessus d'eux : TF n'existe
         // donc pas dans son propre fichier, mais bien dans le widget qui le porte.
-        files: ['projects/tasks_app/core/arbre.js', 'projects/tasks_app/core/impression.js', 'projects/tasks_app/core/visionneuse.js'],
+        files: ['projects/tasks_app/core/arbre.js', 'projects/tasks_app/core/impression.js', 'projects/tasks_app/core/visionneuse.js', 'projects/tasks_app/core/export-pdf.js'],
         languageOptions: { globals: { TF: 'readonly' } }
     },
 

@@ -5,6 +5,8 @@
             "index.html": "projects/tasks_app/index.html",
             "kanban/index.html": "projects/tasks_app/kanban.html",
             "gantt/index.html": "projects/tasks_app/gantt.html",
+            "gantt/vendor/html2canvas.min.js": "projects/tasks_app/vendor/html2canvas.min.js",
+            "gantt/vendor/jspdf.umd.min.js": "projects/tasks_app/vendor/jspdf.umd.min.js",
             "calendar/index.html": "projects/tasks_app/calendar.html",
             "dashboard/index.html": "projects/tasks_app/dashboard.html",
             "plan/index.html": "projects/tasks_app/plan.html",

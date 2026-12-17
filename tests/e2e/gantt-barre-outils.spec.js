@@ -5,7 +5,7 @@ const D = require('./documents.js');
 
 // Ce que la barre d'outils du Gantt propose, et dans quel ordre.
 
-test('la barre d outils ne propose ni tri, ni ajustement de la vue, ni export', async ({ page }) => {
+test('la barre d outils ne propose ni tri, ni ajustement de la vue', async ({ page }) => {
     await D.ouvrirGantt(page);
 
     await expect(page.locator('#sortSelect')).toHaveCount(0);
@@ -30,12 +30,12 @@ test('la gauche de la barre porte le jour, puis la periode entre ses fleches', a
     expect(gauche).toEqual(['badgeVersion', "Aujourd'hui", '◀', 'currentPeriod', '▶']);
 });
 
-test('la droite de la barre porte la couleur, les filtres puis l ajout', async ({ page }) => {
+test('la droite de la barre porte la couleur, les filtres, l ajout puis l export', async ({ page }) => {
     await D.ouvrirGantt(page);
 
     const droite = await page.locator('.header-right > *').evaluateAll((els) => els.map((e) => e.id));
 
-    expect(droite).toEqual(['libelleCouleurs', 'zoneCouleur', 'libelleFiltres', 'filtreProjet', 'filtreDomaine', 'filtreResponsable', 'filtreContributeur', 'filtreTag', 'zoneAjout']);
+    expect(droite).toEqual(['libelleCouleurs', 'zoneCouleur', 'libelleFiltres', 'filtreProjet', 'filtreDomaine', 'filtreResponsable', 'filtreContributeur', 'filtreTag', 'zoneAjout', 'btnExportPdf']);
 });
 
 test('les libelles Couleurs et Filtres sont ecrits comme la periode, sans deux-points', async ({ page }) => {
@@ -137,10 +137,10 @@ test('la case du filtre projet est au niveau de la premiere ligne du nom', async
 });
 
 // Tous les contrôles de la barre ont la même hauteur et le même alignement, sans exception.
-for (const largeur of [1440, 500]) test('tous les controles de la barre ont la meme hauteur et le meme alignement a ' + largeur + ' px', async ({ page }) => {
+for (const largeur of [1600, 500]) test('tous les controles de la barre ont la meme hauteur et le meme alignement a ' + largeur + ' px', async ({ page }) => {
     await D.ouvrirGantt(page, null, { largeur: largeur });
 
-    const boites = await page.evaluate(() => ['.header-left .btn', '.btn-nav', '.view-controls', '.filter-btn', '#colorSelect', '#btnAjouter']
+    const boites = await page.evaluate(() => ['.header-left .btn', '.btn-nav', '.view-controls', '.filter-btn', '#colorSelect', '#btnAjouter', '#btnExportPdf']
         .map((sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { sel, haut: b.top, hauteur: b.height }; }));
 
     boites.forEach((b) => {
