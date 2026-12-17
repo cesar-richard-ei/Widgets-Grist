@@ -147,12 +147,13 @@ function geometrieDesLignes() {
 // comptait 24 600 éléments, reconstruits à chaque rendu. Des cales tiennent la hauteur du reste.
 // Le tri manuel garde toutes ses lignes, Sortable travaillant sur leur rang dans la liste.
 const MARGE_FENETRE = 800;
+let exportComplet = false;
 let geometrieRendue = null;
 let fenetreRendue = null;
 
 function fenetreVisee(lignes) {
     const n = currentVisible.length;
-    if (sortMode === 'manual' || !n) return { debut: 0, fin: n - 1 };
+    if (sortMode === 'manual' || !n || exportComplet) return { debut: 0, fin: n - 1 };
     const sc = document.getElementById('timelineScroll');
     const haut = sc.scrollTop - MARGE_FENETRE;
     const bas = sc.scrollTop + (sc.clientHeight || window.innerHeight) + MARGE_FENETRE;
@@ -3581,6 +3582,187 @@ restaurerLargeurs();
 afficherVersion();
 brancherPoignee('poigneeTaskList', 'taskList', 1);
 brancherPoignee('poigneePanel', 'panel', -1);
+// Export PDF : html2canvas et jsPDF sont servis avec le widget, le CDN ne sert que de secours.
+const BIBLIOTHEQUES_PDF = [
+    { global: 'html2canvas', sources: [
+        { url: 'vendor/html2canvas.min.js' },
+        { url: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', integrite: 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H' }
+    ] },
+    { global: 'jspdf', sources: [
+        { url: 'vendor/jspdf.umd.min.js' },
+        { url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js', integrite: 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3' }
+    ] }
+];
+const PAGE_PDF = { l: 297, h: 210, marge: 10, entete: 14, pied: 7 };
+let exportEnCours = false;
+
+function chargerScript(source) {
+    return new Promise((resolu, echec) => {
+        const s = document.createElement('script');
+        s.src = source.url;
+        if (source.integrite) { s.integrity = source.integrite; s.crossOrigin = 'anonymous'; }
+        s.onload = resolu;
+        s.onerror = () => { s.remove(); echec(new Error(source.url)); };
+        document.head.appendChild(s);
+    });
+}
+
+async function chargerBibliothequesPdf() {
+    for (const b of BIBLIOTHEQUES_PDF) {
+        if (window[b.global]) continue;
+        for (const source of b.sources) {
+            try { await chargerScript(source); } catch (e) { continue; }
+            if (window[b.global]) break;
+        }
+        if (!window[b.global]) throw new Error('bibliothèques d\'export indisponibles');
+    }
+}
+
+// Les variables de thème clair : le papier ne suit pas le mode sombre du navigateur.
+function variablesClaires() {
+    const declarations = [];
+    for (const feuille of document.styleSheets) {
+        let regles;
+        try { regles = feuille.cssRules; } catch (e) { continue; }
+        for (const r of regles) {
+            if (r.type !== CSSRule.STYLE_RULE || r.selectorText !== ':root') continue;
+            for (const nom of r.style) if (nom.startsWith('--')) declarations.push(nom + ':' + r.style.getPropertyValue(nom));
+        }
+    }
+    return ':root{' + declarations.join(';') + '}';
+}
+
+// Copie hors écran de ce que le Gantt affiche : toutes les lignes, la fenêtre de temps visible.
+// Le rendu virtualisé est élargi le temps de la copie, puis rétabli avant tout affichage.
+function copieImprimable() {
+    const defilement = document.getElementById('timelineScroll');
+    const decalage = defilement.scrollLeft;
+    const largeurVue = defilement.clientWidth;
+    exportComplet = true;
+    let copie, bornes;
+    try {
+        ancrerDefilement();
+        rendreListe();
+        renderTimeline();
+        bornes = currentVisible.map((v, i) => geometrieRendue.hauts[i] + geometrieRendue.hauteurs[i]);
+        copie = document.getElementById('ganttWrapper').cloneNode(true);
+    } finally {
+        exportComplet = false;
+        ancrerDefilement();
+        rendreListe();
+        renderTimeline();
+    }
+    for (const n of copie.querySelectorAll('[id]')) n.removeAttribute('id');
+    copie.classList.remove('panel-open');
+    copie.querySelector('.timeline-scroll').style.width = largeurVue + 'px';
+    copie.querySelector('.timeline-grid').style.marginLeft = -decalage + 'px';
+    copie.querySelector('.timeline-header-scroll').style.marginLeft = -decalage + 'px';
+    const hote = document.createElement('div');
+    hote.className = 'export-pdf';
+    hote.setAttribute('aria-hidden', 'true');
+    hote.style.width = (document.getElementById('taskList').offsetWidth + largeurVue) + 'px';
+    hote.appendChild(copie);
+    document.body.appendChild(hote);
+    resoudreCouleursModernes(hote);
+    return { hote, bornes, entete: copie.querySelector('.gantt-header').offsetHeight };
+}
+
+// html2canvas 1.4 ne lit pas color(srgb ...), forme sous laquelle le navigateur rend color-mix() :
+// les valeurs calculées sont réécrites en rgb() sur la copie.
+const PROPRIETES_COULEUR = ['color', 'backgroundColor', 'backgroundImage', 'borderTopColor', 'borderRightColor',
+    'borderBottomColor', 'borderLeftColor', 'boxShadow', 'outlineColor', 'textDecorationColor', 'fill', 'stroke'];
+const COULEUR_SRGB = /color\(srgb ([\d.e+-]+) ([\d.e+-]+) ([\d.e+-]+)(?: \/ ([\d.e+-]+))?\)/g;
+
+function enRgb(valeur) {
+    return valeur.replace(COULEUR_SRGB, (_, r, g, b, a) => {
+        const c = [r, g, b].map(x => Math.round(Math.min(Math.max(parseFloat(x), 0), 1) * 255));
+        return a === undefined ? 'rgb(' + c.join(',') + ')' : 'rgba(' + c.join(',') + ',' + a + ')';
+    });
+}
+
+function resoudreCouleursModernes(racine) {
+    for (const el of racine.querySelectorAll('*')) {
+        const calcule = getComputedStyle(el);
+        for (const p of PROPRIETES_COULEUR) {
+            const v = calcule[p];
+            if (v && v.indexOf('color(') !== -1) el.style[p] = enRgb(v);
+        }
+    }
+}
+
+function pdfDepuisCanvas(canvas, echelle, copie, sousTitre) {
+    const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+    const P = PAGE_PDF;
+    const largeurUtile = P.l - 2 * P.marge;
+    const mmParPx = largeurUtile / canvas.width;
+    const hautUtile = P.h - 2 * P.marge - P.entete - P.pied;
+    const entetePx = copie.entete * echelle;
+    const hauteurPage = Math.floor(hautUtile / mmParPx - entetePx) / echelle;
+    const pages = TF.pagesDePdf({ bornes: copie.bornes, hauteurPage: Math.max(hauteurPage, 1) });
+    const part = document.createElement('canvas');
+    part.width = canvas.width;
+    const ctx = part.getContext('2d');
+    pages.forEach(([debut, fin], i) => {
+        if (i) pdf.addPage();
+        const sy = Math.round(entetePx + debut * echelle);
+        const sh = Math.max(1, Math.round((fin - debut) * echelle));
+        part.height = Math.round(entetePx) + sh;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, part.width, part.height);
+        ctx.drawImage(canvas, 0, 0, canvas.width, Math.round(entetePx), 0, 0, canvas.width, Math.round(entetePx));
+        ctx.drawImage(canvas, 0, sy, canvas.width, sh, 0, Math.round(entetePx), canvas.width, sh);
+        pdf.setTextColor(22, 22, 22);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(13);
+        pdf.text('Gantt', P.marge, P.marge + 5);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(9);
+        pdf.setTextColor(80, 80, 80);
+        pdf.text(sousTitre, P.marge, P.marge + 10);
+        pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', P.marge, P.marge + P.entete, largeurUtile, part.height * mmParPx);
+        pdf.setFontSize(8);
+        pdf.text('Page ' + (i + 1) + ' sur ' + pages.length, P.l - P.marge, P.h - P.marge + 2, { align: 'right' });
+    });
+    return pdf;
+}
+
+async function exporterPdf() {
+    if (exportEnCours) return;
+    exportEnCours = true;
+    const bouton = document.getElementById('btnExportPdf');
+    bouton.disabled = true;
+    showToast('Préparation du PDF…', 'info');
+    let copie = null;
+    try {
+        await chargerBibliothequesPdf();
+        copie = copieImprimable();
+        const l = copie.hote.scrollWidth, h = copie.hote.scrollHeight;
+        const echelle = TF.echelleDeCanvas(l, h);
+        if (echelle === null) throw new Error('trop de lignes pour un PDF : filtrer puis réessayer');
+        const claires = variablesClaires();
+        const canvas = await window.html2canvas(copie.hote, {
+            backgroundColor: '#ffffff', scale: echelle, logging: false, width: l, height: h,
+            windowWidth: Math.max(l, document.documentElement.clientWidth),
+            onclone: (doc) => {
+                const style = doc.createElement('style');
+                style.textContent = claires;
+                doc.head.appendChild(style);
+            }
+        });
+        const couleur = document.querySelector('#colorSelect option:checked');
+        const sousTitre = 'Couleur par ' + (couleur ? couleur.textContent.toLowerCase() : '') + '. Édité le ' + new Date().toLocaleDateString('fr-FR') + '.';
+        pdfDepuisCanvas(canvas, echelle, copie, sousTitre).save(TF.nomFichierPdf(new Date()));
+        showToast('PDF téléchargé', 'success');
+    } catch (e) {
+        console.error('[gantt] export PDF', e);
+        showToast('Le PDF n\'a pas pu être créé : ' + (e && e.message ? e.message : 'erreur inconnue'), 'error');
+    } finally {
+        if (copie) copie.hote.remove();
+        bouton.disabled = false;
+        exportEnCours = false;
+    }
+}
+
 // Au défilement, seules la liste et la timeline se reconstruisent, et seulement quand l'écran
 // sort des lignes construites.
 let renduDefilement = null;

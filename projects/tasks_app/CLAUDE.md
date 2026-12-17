@@ -239,7 +239,8 @@ const toGristChoiceList  = (arr) => arr?.length ? ['L', ...arr] : null;
 - Barre d'outils sur une seule ligne sous 560px, logo et nom de la vue masqués, défilement horizontal pour le reste
 - Jalon déplaçable à la souris dans le graphique. Seul le déplacement est ouvert : un jalon n'a qu'une date, il n'y a rien à redimensionner
 - Couleurs avatars membres depuis `couleur` Team — **TEAM-01**
-- Pas d'export ni d'ajustement de la vue : la barre d'outils ne garde que la navigation, la couleur, les filtres et la création. `fitToTasks` calait la vue sur la tâche la plus ancienne et basculait en vue Année, ce qui envoyait l'utilisateur des années en arrière d'un clic ; la fonction a été retirée avec le bouton
+- Pas d'ajustement de la vue : `fitToTasks` calait la vue sur la tâche la plus ancienne et basculait en vue Année, ce qui envoyait l'utilisateur des années en arrière d'un clic ; la fonction a été retirée avec le bouton
+- Bouton « Exporter en PDF » en bout de barre (`exporterPdf`) : un vrai PDF A4 paysage sur fond clair, produit dans le navigateur par html2canvas et jsPDF. Il reprend ce que l'écran affiche, la fenêtre de temps visible et **toutes** les lignes, coupé entre deux lignes (`TF.pagesDePdf`), avec l'en-tête de dates répété sur chaque page. Les bibliothèques sont servies avec le widget (`vendor/`, déclaré dans `site.json`), le CDN n'est qu'un repli avec empreinte SRI. Le rendu est virtualisé : `copieImprimable()` élargit la fenêtre le temps de cloner, puis rétablit. Deux pièges : html2canvas 1.4 ne lit pas `color(srgb ...)`, forme calculée de `color-mix()`, d'où `resoudreCouleursModernes()` sur la copie ; et le thème clair est forcé dans la copie (`variablesClaires()`), le mode sombre du navigateur ne se retrouve pas sur le papier
 
 ### Calendar (v15)
 - 7 vues : mois / semaine / 2 semaines / 5 jours / trimestre / semestre / année
@@ -451,7 +452,7 @@ function removeSubtask(id)   { /* filter out, re-render */ }
 
 ### Export (GEN-03)
 
-Kanban, Calendar et Dashboard uniquement : le Gantt n'expose plus d'export, et ses deux fonctions ont été retirées avec le menu.
+Kanban, Calendar et Dashboard gardent `exportPrint()` et `exportPNG()`. Le Gantt a son propre export PDF, voir sa section : il ne passe pas par l'impression du navigateur.
 
 ```javascript
 function exportPrint() { window.print(); }
