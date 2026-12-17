@@ -1118,8 +1118,26 @@ function synchroniserCochesFiltres() {
     }
 }
 
+// Filtres de second niveau : Contributeur n'est dans la barre qu'après « + Filtres », ou tant qu'il
+// retient quelqu'un, pour qu'un filtre actif ne reste jamais caché.
+let filtresSecondairesOuverts = false;
+function entretenirFiltresSecondaires(eff) {
+    const actif = (eff || effectiveFilters()).contributeur.length > 0;
+    const visible = filtresSecondairesOuverts || actif;
+    const zone = document.getElementById('filtreContributeur');
+    if (zone) zone.hidden = !visible;
+    const bouton = document.getElementById('btnPlusFiltres');
+    if (bouton) bouton.setAttribute('aria-expanded', String(visible));
+}
+function basculerFiltresSecondaires() {
+    const visible = !document.getElementById('filtreContributeur').hidden;
+    filtresSecondairesOuverts = !visible;
+    entretenirFiltresSecondaires();
+}
+
 function updateFilterUI() {
     const eff = effectiveFilters();
+    entretenirFiltresSecondaires(eff);
     for (const facette of FACETTES) {
         const n = eff[facette.cle].length;
         const cnt = document.querySelector('#' + facette.dropdown + ' .filter-count');
