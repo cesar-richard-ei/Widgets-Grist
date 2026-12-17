@@ -53,3 +53,38 @@ test('après l export l écran retrouve ses lignes et le bouton sa disponibilit�
     await expect(page.locator('.export-pdf')).toHaveCount(0);
     expect(await page.locator('#taskList .task-row').count()).toBe(avant);
 });
+
+// La copie imprimée garde l'en-tête de dates en face de la grille, même quand la vue a défilé.
+test('la copie imprimée aligne l en-tête et la grille après un défilement', async ({ page }) => {
+    await D.ouvrirGantt(page);
+    await D.toutDeplier(page);
+    await page.click('[data-view="month"]');
+    await D.attendreRendu(page);
+    const defile = await page.evaluate(() => {
+        const sc = document.getElementById('timelineScroll');
+        sc.scrollLeft = 300;
+        return sc.scrollLeft;
+    });
+    expect(defile).toBeGreaterThan(0);
+    await page.waitForTimeout(100);
+
+    const ecart = await page.evaluate(() => {
+        const c = copieImprimable();
+        const jour = c.hote.querySelector('.day-cell.today, .month-cell');
+        const trait = c.hote.querySelector('.today-line');
+        const r = {
+            entete: jour.getBoundingClientRect().left,
+            vue: c.hote.querySelector('.timeline-scroll').getBoundingClientRect().left,
+            trait: trait ? trait.getBoundingClientRect().left : null,
+            jourAujourdhui: (c.hote.querySelector('.day-cell.today') || {}).getBoundingClientRect
+                ? c.hote.querySelector('.day-cell.today').getBoundingClientRect().left : null
+        };
+        c.hote.remove();
+        return r;
+    });
+    if (ecart.trait !== null && ecart.jourAujourdhui !== null) {
+        expect(Math.abs(ecart.trait - ecart.jourAujourdhui)).toBeLessThanOrEqual(2);
+    } else {
+        expect(ecart.entete).toBeGreaterThanOrEqual(ecart.vue - 1);
+    }
+});
