@@ -5222,7 +5222,6 @@
             copie.classList.remove('panel-open');
             copie.querySelector('.timeline-scroll').style.width = largeurVue + 'px';
             copie.querySelector('.timeline-grid').style.marginLeft = -decalage + 'px';
-            copie.querySelector('.timeline-header-scroll').style.marginLeft = -decalage + 'px';
             const hote = document.createElement('div');
             hote.className = 'export-pdf';
             hote.setAttribute('aria-hidden', 'true');
@@ -5285,7 +5284,7 @@
                 pdf.setFontSize(9);
                 pdf.setTextColor(80, 80, 80);
                 pdf.text(sousTitre, P.marge, P.marge + 10);
-                pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', P.marge, P.marge + P.entete, largeurUtile, part.height * mmParPx);
+                pdf.addImage(part.toDataURL('image/jpeg', 0.85), 'JPEG', P.marge, P.marge + P.entete, largeurUtile, part.height * mmParPx);
                 pdf.setFontSize(8);
                 pdf.text('Page ' + (i + 1) + ' sur ' + pages.length, P.l - P.marge, P.h - P.marge + 2, { align: 'right' });
             });
@@ -5303,7 +5302,9 @@
                 await chargerBibliothequesPdf();
                 copie = copieImprimable();
                 const l = copie.hote.scrollWidth, h = copie.hote.scrollHeight;
-                const echelle = TF.echelleDeCanvas(l, h);
+                const echelleMax = TF.echelleDeCanvas(l, h);
+                // 2400 px de large font déjà 200 dpi sur l'A4 : au-delà, le fichier grossit sans rien gagner.
+                const echelle = echelleMax === null ? null : Math.min(echelleMax, 2400 / l);
                 if (echelle === null) throw new Error('trop de lignes pour un PDF : filtrer puis réessayer');
                 const claires = variablesClaires();
                 const canvas = await window.html2canvas(copie.hote, {
