@@ -35,7 +35,7 @@ test('la droite de la barre porte la couleur, les filtres, l ajout puis l export
 
     const droite = await page.locator('.header-right > *').evaluateAll((els) => els.map((e) => e.id));
 
-    expect(droite).toEqual(['libelleCouleurs', 'zoneCouleur', 'libelleFiltres', 'filtreProjet', 'filtreDomaine', 'filtreResponsable', 'filtreContributeur', 'filtreTag', 'zoneAjout', 'btnExportPdf']);
+    expect(droite).toEqual(['libelleCouleurs', 'zoneCouleur', 'libelleFiltres', 'filtreProjet', 'filtreDomaine', 'filtreResponsable', 'filtreTag', 'btnPlusFiltres', 'filtreContributeur', 'zoneAjout', 'btnExportPdf']);
 });
 
 test('les libelles Couleurs et Filtres sont ecrits comme la periode, sans deux-points', async ({ page }) => {
@@ -58,7 +58,7 @@ test('le dropdown unique de filtres a laisse la place a des menus independants',
 
     await expect(page.locator('#filterGantt')).toHaveCount(0);
     await expect(page.locator('#filterAllMenu')).toHaveCount(0);
-    await expect(page.locator('.header-right .filter-btn')).toHaveText(['Projet', 'Domaine', 'Responsable', 'Contributeur', 'Tag']);
+    await expect(page.locator('.header-right .filter-btn')).toHaveText(['Projet', 'Domaine', 'Responsable', 'Tag', 'Contributeur']);
 });
 
 test('ouvrir un menu de filtre referme le precedent', async ({ page }) => {

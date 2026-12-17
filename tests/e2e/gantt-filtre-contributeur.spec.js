@@ -10,12 +10,14 @@ const D = require('./documents.js');
 const filtrer = (page, id) => page.evaluate((v) => toggleFilter('contributeur', v), id);
 
 const ouvrirMenu = async (page) => {
+    await page.locator('#btnPlusFiltres').click();
     await page.locator('#filtreContributeur .filter-btn').click();
     await page.waitForSelector('#menuContributeur.open');
 };
 
 test('le bouton de la barre s appelle Contributeur', async ({ page }) => {
     await D.ouvrirGantt(page);
+    await page.locator('#btnPlusFiltres').click();
 
     await expect(page.locator('#filtreContributeur .filter-btn')).toContainText('Contributeur');
 });
