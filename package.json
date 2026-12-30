@@ -37,6 +37,6 @@
     "@playwright/test": "^1.66.1",
     "eslint": "^10.17.0",
     "eslint-plugin-html": "^8.2.1",
-    "globals": "^17.15.0"
+    "globals": "^17.15.1"
   }
 }
